@@ -1,0 +1,65 @@
+{
+  "contract_version": "1.0",
+  "model_version": "v0-2026-12-02",
+  "model_type": "linear",
+  "trained_on": "GreenHub, 70 partes, validação por aparelho; HuberRegressor; 18820 aparelhos, 12332374 pares; peso limitado a 200 h por aparelho",
+  "feature_names": [
+    "screen_on",
+    "brightness_auto",
+    "brightness_norm",
+    "net_wifi",
+    "net_mobile",
+    "wifi_rssi_dbm",
+    "mobile_data_active",
+    "bluetooth_on",
+    "location_on",
+    "power_saver_on",
+    "hour_sin",
+    "hour_cos"
+  ],
+  "feature_defaults": {
+    "brightness_norm": 0.3215686274509804,
+    "wifi_rssi_dbm": -100.0
+  },
+  "coefficients": [
+    7.919670073360079,
+    -0.30136246284383966,
+    -0.09056914313700286,
+    1.7886927181166625,
+    2.7371482352341623,
+    -0.003952253842818949,
+    0.7542371577508266,
+    0.09588399980149899,
+    -0.06728271881077083,
+    -0.04216321483129404,
+    -0.6217912360740571,
+    0.07661205466848262
+  ],
+  "intercept": 1.009985590347318,
+  "output_clip": [
+    0.0,
+    60.0
+  ],
+  "device": {
+    "capacity_mah": 5000
+  },
+  "collection": {
+    "window_minutes": 5,
+    "reading_interval_screen_on_s": 60,
+    "reading_interval_screen_off_s": 300,
+    "min_readings_per_window": 3
+  },
+  "calibration": {
+    "contexts": [
+      "screen_off",
+      "screen_on"
+    ],
+    "min_windows_per_context": 30,
+    "min_std_pct_h": 0.5
+  },
+  "detection": {
+    "k_sigma": 3.0,
+    "consecutive_windows": 2,
+    "cooldown_minutes": 60
+  }
+}

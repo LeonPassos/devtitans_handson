@@ -1,0 +1,6 @@
+prebuilt_etc {
+    name: "battery_anomaly_model_config",
+    src: "model_config.json",
+    filename: "model_config.json",
+    sub_dir: "battery_anomaly",
+}

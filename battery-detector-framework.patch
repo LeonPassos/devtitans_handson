@@ -1,0 +1,1334 @@
+diff --git a/packages/SystemUI/res/drawable/ic_qs_battery_collection.xml b/packages/SystemUI/res/drawable/ic_qs_battery_collection.xml
+new file mode 100644
+index 00000000..d4812c61
+--- /dev/null
++++ b/packages/SystemUI/res/drawable/ic_qs_battery_collection.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:fillType="evenOdd"
++        android:pathData="M10,2h4v2h3a2,2 0,0 1,2 2v14a2,2 0,0 1,-2 2H7a2,2 0,0 1,-2 -2V6a2,2 0,0 1,2 -2h3zM7,6h10v14H7zM9,15h1.5v3H9zM11.25,12h1.5v6h-1.5zM13.5,9H15v9h-1.5z" />
++</vector>
+diff --git a/packages/SystemUI/res/values-pt-rBR/strings.xml b/packages/SystemUI/res/values-pt-rBR/strings.xml
+index 2a374077..2f3a0d40 100644
+--- a/packages/SystemUI/res/values-pt-rBR/strings.xml
++++ b/packages/SystemUI/res/values-pt-rBR/strings.xml
+@@ -20,6 +20,7 @@
+ <resources xmlns:android="http://schemas.android.com/apk/res/android"
+     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+     <string name="app_label" msgid="4811759950673118541">"Interface do sistema"</string>
++    <string name="quick_settings_battery_collection_label">Coleta de bateria</string>
+     <string name="battery_low_title" msgid="5319680173344341779">"Ativar Economia de bateria?"</string>
+     <string name="battery_low_description" msgid="3282977755476423966">"Você tem <xliff:g id="PERCENTAGE">%s</xliff:g> de bateria. A Economia de bateria ativa o tema escuro, restringe atividades em segundo plano e atrasa notificações."</string>
+     <string name="battery_low_intro" msgid="5148725009653088790">"A Economia de bateria ativa o tema escuro, restringe atividades em segundo plano e atrasa notificações."</string>
+diff --git a/packages/SystemUI/res/values/config.xml b/packages/SystemUI/res/values/config.xml
+index 0deee348..fca7368d 100644
+--- a/packages/SystemUI/res/values/config.xml
++++ b/packages/SystemUI/res/values/config.xml
+@@ -78,7 +78,7 @@
+ 
+     <!-- The default tiles to display in QuickSettings -->
+     <string name="quick_settings_tiles_default" translatable="false">
+-        internet,bt,flashlight,dnd,alarm,airplane,controls,wallet,rotation,battery,cast,screenrecord,mictoggle,cameratoggle,custom(com.android.permissioncontroller/.permission.service.SafetyCenterQsTileService)
++        internet,bt,flashlight,dnd,alarm,airplane,controls,wallet,rotation,battery,battery_collection,cast,screenrecord,mictoggle,cameratoggle,custom(com.android.permissioncontroller/.permission.service.SafetyCenterQsTileService)
+     </string>
+ 
+     <!-- The class path of the Safety Quick Settings Tile -->
+@@ -91,7 +91,7 @@
+ 
+     <!-- Tiles native to System UI. Order should match "quick_settings_tiles_default" -->
+     <string name="quick_settings_tiles_stock" translatable="false">
+-        internet,bt,flashlight,dnd,alarm,airplane,controls,wallet,rotation,battery,cast,screenrecord,mictoggle,cameratoggle,location,hotspot,inversion,saver,dark,work,night,reverse,reduce_brightness,qr_code_scanner,onehanded,color_correction,dream,font_scaling
++        internet,bt,flashlight,dnd,alarm,airplane,controls,wallet,rotation,battery,battery_collection,cast,screenrecord,mictoggle,cameratoggle,location,hotspot,inversion,saver,dark,work,night,reverse,reduce_brightness,qr_code_scanner,onehanded,color_correction,dream,font_scaling
+     </string>
+ 
+     <!-- The tiles to display in QuickSettings -->
+diff --git a/packages/SystemUI/res/values/strings.xml b/packages/SystemUI/res/values/strings.xml
+index 0d0b79cc..4add69c2 100644
+--- a/packages/SystemUI/res/values/strings.xml
++++ b/packages/SystemUI/res/values/strings.xml
+@@ -20,6 +20,9 @@
+     <!-- Name of the status bar as seen in the applications info settings page. [CHAR LIMIT=12] -->
+     <string name="app_label">System UI</string>
+ 
++    <!-- Quick Settings tile that starts and stops battery data collection. [CHAR LIMIT=30] -->
++    <string name="quick_settings_battery_collection_label">Battery collection</string>
++
+     <!-- When the battery is low, this is displayed to the user in a dialog.  The title of the low battery alert.  [CHAR LIMIT=NONE]-->
+     <string name="battery_low_title">Turn on Battery Saver?</string>
+ 
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/dagger/QSModule.java b/packages/SystemUI/src/com/android/systemui/qs/dagger/QSModule.java
+index 03de3a02..9de4c778 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/dagger/QSModule.java
++++ b/packages/SystemUI/src/com/android/systemui/qs/dagger/QSModule.java
+@@ -31,6 +31,7 @@ import com.android.systemui.qs.ReduceBrightColorsController;
+ import com.android.systemui.qs.external.QSExternalModule;
+ import com.android.systemui.qs.pipeline.dagger.QSPipelineModule;
+ import com.android.systemui.qs.tileimpl.QSTileImpl;
++import com.android.systemui.qs.tiles.BatteryCollectionTile;
+ import com.android.systemui.statusbar.phone.AutoTileManager;
+ import com.android.systemui.statusbar.phone.ManagedProfileController;
+ import com.android.systemui.statusbar.policy.CastController;
+@@ -45,9 +46,12 @@ import java.util.Map;
+ 
+ import javax.inject.Named;
+ 
++import dagger.Binds;
+ import dagger.Module;
+ import dagger.Provides;
++import dagger.multibindings.IntoMap;
+ import dagger.multibindings.Multibinds;
++import dagger.multibindings.StringKey;
+ 
+ /**
+  * Module for QS dependencies
+@@ -68,6 +72,11 @@ public interface QSModule {
+     @Multibinds
+     Map<String, QSTileImpl<?>> tileMap();
+ 
++    @Binds
++    @IntoMap
++    @StringKey(BatteryCollectionTile.TILE_SPEC)
++    QSTileImpl<?> bindBatteryCollectionTile(BatteryCollectionTile tile);
++
+     @Provides
+     @SysUISingleton
+     static AutoTileManager provideAutoTileManager(
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/tiles/BatteryCollectionTile.java b/packages/SystemUI/src/com/android/systemui/qs/tiles/BatteryCollectionTile.java
+new file mode 100644
+index 00000000..fe1e05f8
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/qs/tiles/BatteryCollectionTile.java
+@@ -0,0 +1,106 @@
++package com.android.systemui.qs.tiles;
++
++import android.content.Intent;
++import android.os.Handler;
++import android.os.Looper;
++import android.os.UserHandle;
++import android.service.quicksettings.Tile;
++import android.view.View;
++import android.widget.Switch;
++
++import androidx.annotation.Nullable;
++
++import com.android.internal.logging.MetricsLogger;
++import com.android.systemui.R;
++import com.android.systemui.dagger.qualifiers.Background;
++import com.android.systemui.dagger.qualifiers.Main;
++import com.android.systemui.plugins.ActivityStarter;
++import com.android.systemui.plugins.FalsingManager;
++import com.android.systemui.plugins.qs.QSTile.BooleanState;
++import com.android.systemui.plugins.statusbar.StatusBarStateController;
++import com.android.systemui.qs.QSHost;
++import com.android.systemui.qs.QsEventLogger;
++import com.android.systemui.qs.SettingObserver;
++import com.android.systemui.qs.logging.QSLogger;
++import com.android.systemui.qs.tileimpl.QSTileImpl;
++import com.android.systemui.util.settings.GlobalSettings;
++
++import javax.inject.Inject;
++
++public final class BatteryCollectionTile extends QSTileImpl<BooleanState> {
++    public static final String TILE_SPEC = "battery_collection";
++    // Also observed by BatteryAnomalyService in SystemServer.
++    private static final String ENABLED_SETTING = "battery_anomaly_enabled";
++
++    private final GlobalSettings mGlobalSettings;
++    private final SettingObserver mSetting;
++
++    @Inject
++    public BatteryCollectionTile(QSHost host, QsEventLogger uiEventLogger,
++            @Background Looper backgroundLooper, @Main Handler mainHandler,
++            FalsingManager falsingManager, MetricsLogger metricsLogger,
++            StatusBarStateController statusBarStateController, ActivityStarter activityStarter,
++            QSLogger qsLogger, GlobalSettings globalSettings) {
++        super(host, uiEventLogger, backgroundLooper, mainHandler, falsingManager, metricsLogger,
++                statusBarStateController, activityStarter, qsLogger);
++        mGlobalSettings = globalSettings;
++        mSetting = new SettingObserver(globalSettings, mHandler, ENABLED_SETTING,
++                UserHandle.USER_SYSTEM, 0) {
++            @Override
++            protected void handleValueChanged(int value, boolean observedChange) {
++                handleRefreshState(null);
++            }
++        };
++    }
++
++    @Override
++    public BooleanState newTileState() {
++        BooleanState state = new BooleanState();
++        state.handlesLongClick = false;
++        return state;
++    }
++
++    @Override
++    public void handleSetListening(boolean listening) {
++        super.handleSetListening(listening);
++        mSetting.setListening(listening);
++    }
++
++    @Override
++    protected void handleDestroy() {
++        mSetting.setListening(false);
++        super.handleDestroy();
++    }
++
++    @Override
++    protected void handleClick(@Nullable View view) {
++        boolean enabled = mGlobalSettings.getInt(ENABLED_SETTING, 0) == 1;
++        mSetting.setValue(enabled ? 0 : 1);
++    }
++
++    @Override
++    public CharSequence getTileLabel() {
++        return mContext.getString(R.string.quick_settings_battery_collection_label);
++    }
++
++    @Override
++    protected void handleUpdateState(BooleanState state, Object arg) {
++        state.value = mSetting.getValue() == 1;
++        state.state = state.value ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE;
++        state.icon = ResourceIcon.get(R.drawable.ic_qs_battery_collection);
++        state.label = getTileLabel();
++        state.contentDescription = state.label;
++        state.expandedAccessibilityClassName = Switch.class.getName();
++    }
++
++    @Override
++    @Nullable
++    public Intent getLongClickIntent() {
++        return null;
++    }
++
++    @Override
++    public int getMetricsCategory() {
++        return 0;
++    }
++}
+diff --git a/services/Android.bp b/services/Android.bp
+index f732940f..14b055fd 100644
+--- a/services/Android.bp
++++ b/services/Android.bp
+@@ -197,6 +197,7 @@ java_library {
+     ],
+ 
+     required: [
++        "battery_anomaly_model_config",
+         "libukey2_jni_shared",
+     ],
+ 
+diff --git a/services/core/java/com/android/server/batteryanomaly/BatteryAnomalyService.java b/services/core/java/com/android/server/batteryanomaly/BatteryAnomalyService.java
+new file mode 100644
+index 00000000..fc54812d
+--- /dev/null
++++ b/services/core/java/com/android/server/batteryanomaly/BatteryAnomalyService.java
+@@ -0,0 +1,309 @@
++package com.android.server.batteryanomaly;
++
++import android.app.ActivityManager;
++import android.app.AlarmManager;
++import android.content.BroadcastReceiver;
++import android.content.Context;
++import android.content.Intent;
++import android.content.IntentFilter;
++import android.database.ContentObserver;
++import android.os.Build;
++import android.os.Environment;
++import android.os.Handler;
++import android.os.HandlerThread;
++import android.os.PowerManager;
++import android.os.Process;
++import android.os.SystemClock;
++import android.os.UserHandle;
++import android.provider.Settings;
++import android.util.Slog;
++
++import com.android.server.SystemService;
++
++import java.io.IOException;
++import java.nio.charset.StandardCharsets;
++import java.nio.file.Files;
++import java.nio.file.Path;
++import java.time.ZonedDateTime;
++import java.util.Map;
++
++public final class BatteryAnomalyService extends SystemService {
++
++    private static final String TAG = "BatteryAnomalyService";
++    // Also observed by BatteryCollectionTile in SystemUI.
++    private static final String ENABLED_SETTING = "battery_anomaly_enabled";
++    private static final String EXCLUDE_SETTING = "battery_anomaly_exclude";
++    private static final String DEBUG_PHASE_SETTING = "battery_anomaly_debug_phase";
++    private static final Path MODEL_FILE =
++            Path.of("/system/etc/battery_anomaly/model_config.json");
++
++    private final BatteryCollector mBatteryCollector;
++    private final RawLog mRawLog;
++    private final AlarmManager.OnAlarmListener mCollectionAlarm = this::collectAndSchedule;
++    private final BroadcastReceiver mScreenReceiver = new BroadcastReceiver() {
++        @Override
++        public void onReceive(Context context, Intent intent) {
++            scheduleNextReading();
++        }
++    };
++
++    // Accessed on the collection thread after boot initialization.
++    private Handler mHandler;
++    private AlarmManager mAlarmManager;
++    private PowerManager mPowerManager;
++    private long mLastAttemptElapsedMs = -1;
++    private BatteryModel mModel;
++    private WindowAggregator mWindows;
++    private boolean mExcluded;
++    private boolean mLoggedFirstReading;
++    private boolean mEnabled;
++    private boolean mScreenReceiverRegistered;
++    private String mDebugPhase;
++
++    public BatteryAnomalyService(Context context) {
++        super(context);
++
++        mBatteryCollector = new BatteryCollector(context);
++        mRawLog = new RawLog(Environment.getDataSystemDirectory().toPath()
++                .resolve("battery_anomaly"));
++        Slog.i(TAG, "Constructor called");
++    }
++
++    @Override
++    public void onStart() {
++        Slog.i(TAG, "Battery Anomaly Service started");
++    }
++
++    @Override
++    public void onBootPhase(int phase) {
++
++        if (phase == PHASE_BOOT_COMPLETED) {
++            try {
++                Slog.i(TAG, "Android boot completed");
++
++                HandlerThread thread = new HandlerThread(TAG, Process.THREAD_PRIORITY_BACKGROUND);
++                thread.start();
++                mHandler = new Handler(thread.getLooper());
++                mHandler.post(this::initializeCollection);
++            } catch (RuntimeException e) {
++                Slog.e(TAG, "Could not start battery collection thread", e);
++            }
++        }
++    }
++
++    private void initializeCollection() {
++        Context context = getContext();
++        try {
++            BatteryModel model = BatteryModel.fromJson(
++                    new String(Files.readAllBytes(MODEL_FILE), StandardCharsets.UTF_8));
++            for (String feature : model.featureNames()) {
++                if (!WindowAggregator.FEATURES.contains(feature)) {
++                    throw new IllegalArgumentException("Unsupported battery feature: " + feature);
++                }
++            }
++            mModel = model;
++            mAlarmManager = context.getSystemService(AlarmManager.class);
++            mPowerManager = context.getSystemService(PowerManager.class);
++            context.getContentResolver().registerContentObserver(
++                    Settings.Global.getUriFor(ENABLED_SETTING), false,
++                    new ContentObserver(mHandler) {
++                @Override
++                public void onChange(boolean selfChange) {
++                    updateEnabledState();
++                }
++            }, UserHandle.USER_SYSTEM);
++            context.getContentResolver().registerContentObserver(
++                    Settings.Global.getUriFor(EXCLUDE_SETTING), false,
++                    new ContentObserver(mHandler) {
++                @Override
++                public void onChange(boolean selfChange) {
++                    updateExcludedState();
++                }
++            }, UserHandle.USER_SYSTEM);
++            updateExcludedState();
++            updateEnabledState();
++        } catch (IOException | RuntimeException e) {
++            mModel = null;
++            Slog.e(TAG, "Battery monitoring unavailable", e);
++        }
++    }
++
++    private void updateExcludedState() {
++        try {
++            mExcluded = Settings.Global.getInt(getContext().getContentResolver(),
++                    EXCLUDE_SETTING, 0) == 1;
++            if (mExcluded && mWindows != null) {
++                mWindows.markExcluded();
++            }
++        } catch (RuntimeException e) {
++            Slog.e(TAG, "Could not read battery exclusion setting", e);
++        }
++    }
++
++    private void updateEnabledState() {
++        Context context = getContext();
++        try {
++            boolean enabled = mModel != null && Settings.Global.getInt(context.getContentResolver(),
++                    ENABLED_SETTING, 0) == 1;
++            if (mEnabled == enabled) {
++                return;
++            }
++            mDebugPhase = enabled && Build.IS_DEBUGGABLE
++                    ? Settings.Global.getString(context.getContentResolver(), DEBUG_PHASE_SETTING)
++                    : null;
++            mEnabled = enabled;
++        } catch (RuntimeException e) {
++            Slog.e(TAG, "Could not read battery collection setting", e);
++            return;
++        }
++        Slog.i(TAG, mEnabled ? "Battery collection enabled" : "Battery collection disabled");
++
++        if (mEnabled) {
++            mWindows = new WindowAggregator(mModel);
++            if (mDebugPhase != null) {
++                runDiagnosticPhase();
++                return;
++            }
++            try {
++                registerScreenReceiver();
++            } catch (RuntimeException e) {
++                Slog.e(TAG, "Could not register for screen changes", e);
++            }
++            collectAndSchedule();
++        } else {
++            mLastAttemptElapsedMs = -1;
++            mWindows = null;
++            try {
++                if (mAlarmManager != null) {
++                    mAlarmManager.cancel(mCollectionAlarm);
++                }
++            } catch (RuntimeException e) {
++                Slog.e(TAG, "Could not cancel battery collection alarm", e);
++            }
++            if (mScreenReceiverRegistered) {
++                try {
++                    context.unregisterReceiver(mScreenReceiver);
++                    mScreenReceiverRegistered = false;
++                } catch (RuntimeException e) {
++                    Slog.e(TAG, "Could not unregister from screen changes", e);
++                }
++            }
++        }
++    }
++
++    private void registerScreenReceiver() {
++        if (!mScreenReceiverRegistered) {
++            IntentFilter screenChanges = new IntentFilter(Intent.ACTION_SCREEN_ON);
++            screenChanges.addAction(Intent.ACTION_SCREEN_OFF);
++            getContext().registerReceiver(mScreenReceiver, screenChanges, null, mHandler);
++            mScreenReceiverRegistered = true;
++        }
++    }
++
++    private void runDiagnosticPhase() {
++        try {
++            Slog.i(TAG, "Starting diagnostic phase " + mDebugPhase);
++            switch (mDebugPhase) {
++                case "battery":
++                    mBatteryCollector.collect();
++                    break;
++                case "context":
++                    collectContext(ZonedDateTime.now());
++                    break;
++                case "window":
++                    collectData();
++                    break;
++                case "receiver":
++                    registerScreenReceiver();
++                    break;
++                case "window_alarm":
++                    collectData();
++                    // Fall through to schedule an alarm after the first sample.
++                case "alarm":
++                    mAlarmManager.setExact(AlarmManager.ELAPSED_REALTIME,
++                            SystemClock.elapsedRealtime() + mModel.screenOnIntervalMs,
++                            TAG, mCollectionAlarm, mHandler);
++                    break;
++                default:
++                    Slog.e(TAG, "Unknown battery diagnostic phase " + mDebugPhase);
++                    return;
++            }
++            Slog.i(TAG, "Finished diagnostic phase " + mDebugPhase);
++        } catch (IOException | RuntimeException e) {
++            Slog.e(TAG, "Battery diagnostic phase failed", e);
++        }
++    }
++
++    private void collectAndSchedule() {
++        if (!mEnabled || mDebugPhase != null) {
++            return;
++        }
++        try {
++            long elapsedMs = SystemClock.elapsedRealtime();
++            if (mLastAttemptElapsedMs >= 0 && elapsedMs < nextReadingElapsedMs()) {
++                return;
++            }
++            mLastAttemptElapsedMs = elapsedMs;
++            collectData();
++        } catch (IOException | RuntimeException e) {
++            Slog.e(TAG, "Could not collect battery anomaly data", e);
++        } finally {
++            scheduleNextReading();
++        }
++    }
++
++    private void scheduleNextReading() {
++        if (!mEnabled || mDebugPhase != null || mAlarmManager == null) {
++            return;
++        }
++        try {
++            mAlarmManager.cancel(mCollectionAlarm);
++            // This alarm waits for the device to wake if it is suspended.
++            mAlarmManager.setExact(AlarmManager.ELAPSED_REALTIME, nextReadingElapsedMs(),
++                    TAG, mCollectionAlarm, mHandler);
++        } catch (RuntimeException e) {
++            Slog.e(TAG, "Could not schedule the next battery reading", e);
++        }
++    }
++
++    private long nextReadingElapsedMs() {
++        boolean interactive = mPowerManager != null && mPowerManager.isInteractive();
++        long interval = interactive ? mModel.screenOnIntervalMs : mModel.screenOffIntervalMs;
++        return Math.min(mLastAttemptElapsedMs + interval, mWindows.deadlineElapsedMs());
++    }
++
++    private void collectData() throws IOException {
++        long elapsedMs = SystemClock.elapsedRealtime();
++        long uptimeMs = SystemClock.uptimeMillis();
++        ZonedDateTime time = ZonedDateTime.now();
++        BatteryCollector.Reading battery = mBatteryCollector.collect();
++        Map<String, Double> features = collectContext(time);
++        if (!mLoggedFirstReading) {
++            logReading("Current (uA)", battery.currentUa);
++            logReading("Charge counter (uAh)", battery.chargeCounterUah);
++            logReading("Battery level (%)", battery.levelPercent);
++            logReading("charging", battery.charging);
++            logReading("temperature_c", battery.temperatureC);
++            logReading("voltage_mv", battery.voltageMv);
++            features.forEach(BatteryAnomalyService::logReading);
++            mLoggedFirstReading = true;
++        }
++
++        WindowAggregator.Window window = mWindows.add(new WindowAggregator.Sample(
++                time.toInstant().toEpochMilli(), time.getZone().getId(), elapsedMs, uptimeMs,
++                features, battery), mExcluded);
++        if (window != null) {
++            mRawLog.append(window, mModel);
++        }
++    }
++
++    private Map<String, Double> collectContext(ZonedDateTime time) {
++        Context userContext = getContext().createContextAsUser(
++                UserHandle.of(ActivityManager.getCurrentUser()), 0);
++        return new ContextCollector(userContext).collect(time.toLocalTime());
++    }
++
++    private static void logReading(String name, Object value) {
++        Slog.i(TAG, name + ": " + (value != null ? value : "unavailable"));
++    }
++}
+diff --git a/services/core/java/com/android/server/batteryanomaly/BatteryCollector.java b/services/core/java/com/android/server/batteryanomaly/BatteryCollector.java
+new file mode 100644
+index 00000000..6b566d26
+--- /dev/null
++++ b/services/core/java/com/android/server/batteryanomaly/BatteryCollector.java
+@@ -0,0 +1,86 @@
++package com.android.server.batteryanomaly;
++
++import android.content.Context;
++import android.content.Intent;
++import android.content.IntentFilter;
++import android.os.BatteryManager;
++import android.util.Slog;
++
++final class BatteryCollector {
++    private static final String TAG = "BatteryAnomalyService";
++    private static final IntentFilter BATTERY_CHANGED_FILTER =
++            new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
++
++    private final Context mContext;
++
++    BatteryCollector(Context context) {
++        mContext = context;
++    }
++
++    Reading collect() {
++        BatteryManager battery = mContext.getSystemService(BatteryManager.class);
++        Long currentUa = readProperty(battery, BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
++        Long chargeCounterUah =
++                readProperty(battery, BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER);
++        Long level = readProperty(battery, BatteryManager.BATTERY_PROPERTY_CAPACITY);
++        Integer levelPercent = level != null && level >= 0 && level <= 100
++                ? level.intValue() : null;
++
++        // A null receiver fetches the latest sticky broadcast without registering a listener.
++        Intent state = readBatteryState();
++        int status = state != null ? state.getIntExtra(BatteryManager.EXTRA_STATUS,
++                BatteryManager.BATTERY_STATUS_UNKNOWN) : BatteryManager.BATTERY_STATUS_UNKNOWN;
++        Boolean charging = switch (status) {
++            case BatteryManager.BATTERY_STATUS_CHARGING, BatteryManager.BATTERY_STATUS_FULL -> true;
++            case BatteryManager.BATTERY_STATUS_DISCHARGING,
++                    BatteryManager.BATTERY_STATUS_NOT_CHARGING -> false;
++            default -> null;
++        };
++        Double temperatureC = state != null && state.hasExtra(BatteryManager.EXTRA_TEMPERATURE)
++                ? state.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10.0 : null;
++        int voltage = state != null ? state.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) : 0;
++        return new Reading(currentUa, chargeCounterUah, levelPercent, charging, temperatureC,
++                voltage > 0 ? voltage : null);
++    }
++
++    private Intent readBatteryState() {
++        try {
++            return mContext.registerReceiver(null, BATTERY_CHANGED_FILTER);
++        } catch (RuntimeException e) {
++            Slog.e(TAG, "Could not read latest battery broadcast", e);
++            return null;
++        }
++    }
++
++    private static Long readProperty(BatteryManager battery, int property) {
++        if (battery == null) {
++            return null;
++        }
++        try {
++            long value = battery.getLongProperty(property);
++            return value != Long.MIN_VALUE ? value : null;
++        } catch (RuntimeException e) {
++            Slog.e(TAG, "Could not read battery property " + property, e);
++            return null;
++        }
++    }
++
++    static final class Reading {
++        final Long currentUa;
++        final Long chargeCounterUah;
++        final Integer levelPercent;
++        final Boolean charging;
++        final Double temperatureC;
++        final Integer voltageMv;
++
++        Reading(Long currentUa, Long chargeCounterUah, Integer levelPercent, Boolean charging,
++                Double temperatureC, Integer voltageMv) {
++            this.currentUa = currentUa;
++            this.chargeCounterUah = chargeCounterUah;
++            this.levelPercent = levelPercent;
++            this.charging = charging;
++            this.temperatureC = temperatureC;
++            this.voltageMv = voltageMv;
++        }
++    }
++}
+diff --git a/services/core/java/com/android/server/batteryanomaly/BatteryModel.java b/services/core/java/com/android/server/batteryanomaly/BatteryModel.java
+new file mode 100644
+index 00000000..fca45839
+--- /dev/null
++++ b/services/core/java/com/android/server/batteryanomaly/BatteryModel.java
+@@ -0,0 +1,142 @@
++package com.android.server.batteryanomaly;
++
++import org.json.JSONArray;
++import org.json.JSONException;
++import org.json.JSONObject;
++import org.json.JSONTokener;
++
++import java.util.HashMap;
++import java.util.HashSet;
++import java.util.Map;
++import java.util.Set;
++
++/** Local linear model with the feature order and defaults delivered by ML. */
++public final class BatteryModel {
++    private final String mVersion;
++    private final String[] mFeatureNames;
++    private final Map<String, Double> mDefaults;
++    private final double[] mCoefficients;
++    private final double mIntercept;
++    private final double mMinOutput;
++    private final double mMaxOutput;
++
++    final int capacityMah;
++    final long windowMs;
++    final long screenOnIntervalMs;
++    final long screenOffIntervalMs;
++    final int minReadings;
++
++    private BatteryModel(JSONObject config) throws JSONException {
++        String contract = config.getString("contract_version");
++        if ((!contract.equals("1.0") && !contract.equals("1.1"))
++                || !config.getString("model_type").equals("linear")) {
++            throw new IllegalArgumentException("Unsupported battery model format");
++        }
++        mVersion = config.getString("model_version");
++        if (mVersion.isBlank() || mVersion.indexOf('\n') >= 0 || mVersion.indexOf('\r') >= 0) {
++            throw new IllegalArgumentException("Missing model version");
++        }
++        JSONArray names = config.getJSONArray("feature_names");
++        JSONArray coefficients = config.getJSONArray("coefficients");
++        if (names.length() == 0 || names.length() != coefficients.length()) {
++            throw new IllegalArgumentException("Mismatched feature and coefficient counts");
++        }
++        mFeatureNames = new String[names.length()];
++        mCoefficients = new double[names.length()];
++        Set<String> uniqueNames = new HashSet<>();
++        for (int i = 0; i < names.length(); i++) {
++            String name = names.getString(i);
++            if (name.isBlank() || !uniqueNames.add(name)) {
++                throw new IllegalArgumentException("Empty or duplicate feature: " + name);
++            }
++            mFeatureNames[i] = name;
++            mCoefficients[i] = finiteNumber(coefficients.get(i));
++        }
++        JSONObject defaults = config.getJSONObject("feature_defaults");
++        mDefaults = new HashMap<>();
++        for (var keys = defaults.keys(); keys.hasNext(); ) {
++            String name = keys.next();
++            mDefaults.put(name, finiteNumber(defaults.get(name)));
++        }
++        mIntercept = finiteNumber(config.get("intercept"));
++        JSONArray clip = config.getJSONArray("output_clip");
++        if (clip.length() != 2) {
++            throw new IllegalArgumentException("Invalid output range");
++        }
++        mMinOutput = finiteNumber(clip.get(0));
++        mMaxOutput = finiteNumber(clip.get(1));
++        if (mMinOutput > mMaxOutput) {
++            throw new IllegalArgumentException("Reversed output range");
++        }
++
++        capacityMah = positiveInt(config.getJSONObject("device"), "capacity_mah");
++        JSONObject collection = config.getJSONObject("collection");
++        windowMs = positiveInt(collection, "window_minutes") * 60_000L;
++        screenOnIntervalMs = positiveInt(collection, "reading_interval_screen_on_s") * 1_000L;
++        screenOffIntervalMs = positiveInt(collection, "reading_interval_screen_off_s") * 1_000L;
++        minReadings = positiveInt(collection, "min_readings_per_window");
++    }
++
++    public static BatteryModel fromJson(String json) {
++        try {
++            JSONTokener tokener = new JSONTokener(json);
++            Object value = tokener.nextValue();
++            if (!(value instanceof JSONObject) || tokener.nextClean() != 0) {
++                throw new IllegalArgumentException("Expected one JSON object");
++            }
++            return new BatteryModel((JSONObject) value);
++        } catch (JSONException e) {
++            throw new IllegalArgumentException("Invalid battery model JSON", e);
++        }
++    }
++
++    public String version() {
++        return mVersion;
++    }
++
++    public String[] featureNames() {
++        return mFeatureNames.clone();
++    }
++
++    public double predict(double[] features) {
++        if (features.length != mCoefficients.length) {
++            throw new IllegalArgumentException("Incorrect feature count");
++        }
++        double result = mIntercept;
++        for (int i = 0; i < features.length; i++) {
++            result += finiteNumber(features[i]) * mCoefficients[i];
++        }
++        if (Double.isNaN(result)) {
++            throw new IllegalArgumentException("Invalid model result");
++        }
++        return Math.max(mMinOutput, Math.min(mMaxOutput, result));
++    }
++
++    public double[] vectorize(Map<String, Double> collected) {
++        double[] features = new double[mFeatureNames.length];
++        boolean autoBrightness = Double.valueOf(1.0).equals(collected.get("brightness_auto"));
++        for (int i = 0; i < mFeatureNames.length; i++) {
++            String name = mFeatureNames[i];
++            Double value = collected.get(name);
++            features[i] = value == null || !Double.isFinite(value)
++                    || (autoBrightness && name.equals("brightness_norm"))
++                    ? mDefaults.getOrDefault(name, 0.0) : value;
++        }
++        return features;
++    }
++
++    private static double finiteNumber(Object value) {
++        if (!(value instanceof Number) || !Double.isFinite(((Number) value).doubleValue())) {
++            throw new IllegalArgumentException("Expected a finite number: " + value);
++        }
++        return ((Number) value).doubleValue();
++    }
++
++    private static int positiveInt(JSONObject config, String key) throws JSONException {
++        double value = finiteNumber(config.get(key));
++        if (value < 1 || value > Integer.MAX_VALUE || value != (int) value) {
++            throw new IllegalArgumentException("Invalid positive integer: " + key);
++        }
++        return (int) value;
++    }
++}
+diff --git a/services/core/java/com/android/server/batteryanomaly/ContextCollector.java b/services/core/java/com/android/server/batteryanomaly/ContextCollector.java
+new file mode 100644
+index 00000000..32d948ff
+--- /dev/null
++++ b/services/core/java/com/android/server/batteryanomaly/ContextCollector.java
+@@ -0,0 +1,105 @@
++package com.android.server.batteryanomaly;
++
++import android.content.ContentResolver;
++import android.content.Context;
++import android.location.LocationManager;
++import android.net.ConnectivityManager;
++import android.net.Network;
++import android.net.NetworkCapabilities;
++import android.net.wifi.WifiInfo;
++import android.net.wifi.WifiManager;
++import android.os.PowerManager;
++import android.provider.Settings;
++import android.telephony.TelephonyManager;
++import android.util.Slog;
++
++import java.time.LocalTime;
++import java.util.LinkedHashMap;
++import java.util.Map;
++import java.util.function.Supplier;
++
++final class ContextCollector {
++    private static final String TAG = "BatteryAnomalyService";
++    private static final double WIFI_RSSI_DEFAULT_DBM = -100.0;
++
++    private final Context mContext;
++
++    ContextCollector(Context context) {
++        mContext = context;
++    }
++
++    Map<String, Double> collect(LocalTime time) {
++        double hour = time.getHour() + time.getMinute() / 60.0 + time.getSecond() / 3600.0;
++        double angle = 2.0 * Math.PI * hour / 24.0;
++
++        ContentResolver resolver = mContext.getContentResolver();
++        PowerManager power = mContext.getSystemService(PowerManager.class);
++        TelephonyManager telephony = mContext.getSystemService(TelephonyManager.class);
++        LocationManager location = mContext.getSystemService(LocationManager.class);
++        NetworkCapabilities network = read("active network", null, this::getActiveNetwork);
++
++        Map<String, Double> features = new LinkedHashMap<>();
++        features.put("screen_on", flag(read("screen_on", false,
++                () -> power != null && power.isInteractive())));
++        features.put("brightness_auto", flag(read("brightness_auto", false,
++                () -> Settings.System.getInt(resolver, Settings.System.SCREEN_BRIGHTNESS_MODE,
++                        Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
++                        == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC)));
++        // Preserve a missing reading for export and apply the model default during vectorization.
++        features.put("brightness_norm", read("brightness_norm", Double.NaN, () -> {
++            int brightness = Settings.System.getInt(resolver, Settings.System.SCREEN_BRIGHTNESS,
++                    -1);
++            return brightness < 0 ? Double.NaN : Math.min(brightness / 255.0, 1.0);
++        }));
++        features.put("net_wifi", flag(network != null
++                && network.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)));
++        features.put("net_mobile", flag(network != null
++                && network.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)));
++        features.put("wifi_rssi_dbm", read("wifi_rssi_dbm", WIFI_RSSI_DEFAULT_DBM,
++                this::getWifiRssi));
++        features.put("mobile_data_active", flag(read("mobile_data_active", false,
++                () -> telephony != null
++                        && telephony.getDataActivity() != TelephonyManager.DATA_ACTIVITY_NONE)));
++        features.put("bluetooth_on", flag(read("bluetooth_on", false,
++                () -> Settings.Global.getInt(resolver, Settings.Global.BLUETOOTH_ON, 0) == 1)));
++        features.put("location_on", flag(read("location_on", false,
++                () -> location != null && location.isLocationEnabled())));
++        features.put("power_saver_on", flag(read("power_saver_on", false,
++                () -> power != null && power.isPowerSaveMode())));
++        features.put("hour_sin", Math.sin(angle));
++        features.put("hour_cos", Math.cos(angle));
++        return features;
++    }
++
++    private NetworkCapabilities getActiveNetwork() {
++        ConnectivityManager connectivity = mContext.getSystemService(ConnectivityManager.class);
++        if (connectivity == null) {
++            return null;
++        }
++        Network activeNetwork = connectivity.getActiveNetwork();
++        return activeNetwork == null ? null : connectivity.getNetworkCapabilities(activeNetwork);
++    }
++
++    @SuppressWarnings("deprecation") // The collection contract uses the current Wi-Fi connection.
++    private double getWifiRssi() {
++        WifiManager wifi = mContext.getSystemService(WifiManager.class);
++        WifiInfo info = wifi == null ? null : wifi.getConnectionInfo();
++        if (info == null || info.getNetworkId() == -1) {
++            return WIFI_RSSI_DEFAULT_DBM;
++        }
++        return Math.max(WIFI_RSSI_DEFAULT_DBM, Math.min(-30.0, info.getRssi()));
++    }
++
++    private static double flag(boolean value) {
++        return value ? 1.0 : 0.0;
++    }
++
++    private static <T> T read(String name, T fallback, Supplier<T> reader) {
++        try {
++            return reader.get();
++        } catch (RuntimeException e) {
++            Slog.e(TAG, "Could not read " + name, e);
++            return fallback;
++        }
++    }
++}
+diff --git a/services/core/java/com/android/server/batteryanomaly/DischargeMeter.java b/services/core/java/com/android/server/batteryanomaly/DischargeMeter.java
+new file mode 100644
+index 00000000..1400b9fe
+--- /dev/null
++++ b/services/core/java/com/android/server/batteryanomaly/DischargeMeter.java
+@@ -0,0 +1,41 @@
++package com.android.server.batteryanomaly;
++
++import java.util.List;
++
++final class DischargeMeter {
++    static final class Measurement {
++        final String source;
++        final double percentPerHour;
++
++        Measurement(String source, double percentPerHour) {
++            this.source = source;
++            this.percentPerHour = percentPerHour;
++        }
++    }
++
++    static Measurement measure(List<WindowAggregator.Sample> readings, long durationMs,
++            int capacityMah) {
++        BatteryCollector.Reading first = readings.get(0).battery;
++        BatteryCollector.Reading last = readings.get(readings.size() - 1).battery;
++        double hours = durationMs / 3_600_000.0;
++        if (first.chargeCounterUah != null && last.chargeCounterUah != null
++                && first.chargeCounterUah > 0 && last.chargeCounterUah > 0
++                && first.chargeCounterUah >= last.chargeCounterUah) {
++            double delta = (double) first.chargeCounterUah - last.chargeCounterUah;
++            return new Measurement("charge_counter", delta / (capacityMah * 1000.0) * 100 / hours);
++        }
++        double current = readings.stream().map(sample -> sample.battery.currentUa)
++                .filter(value -> value != null).mapToDouble(value -> Math.abs((double) value))
++                .average().orElse(Double.NaN);
++        // The caller only measures windows with a known non-charging battery status.
++        // Test B must confirm the units and sign reported by the G100.
++        if (Double.isFinite(current)) {
++            return new Measurement("current_now", current / (capacityMah * 1000.0) * 100);
++        }
++        if (first.levelPercent != null && last.levelPercent != null
++                && first.levelPercent >= last.levelPercent) {
++            return new Measurement("level", (first.levelPercent - last.levelPercent) / hours);
++        }
++        return null;
++    }
++}
+diff --git a/services/core/java/com/android/server/batteryanomaly/RawLog.java b/services/core/java/com/android/server/batteryanomaly/RawLog.java
+new file mode 100644
+index 00000000..d3a53050
+--- /dev/null
++++ b/services/core/java/com/android/server/batteryanomaly/RawLog.java
+@@ -0,0 +1,130 @@
++package com.android.server.batteryanomaly;
++
++import java.io.BufferedReader;
++import java.io.BufferedWriter;
++import java.io.IOException;
++import java.io.RandomAccessFile;
++import java.nio.charset.StandardCharsets;
++import java.nio.file.Files;
++import java.nio.file.Path;
++import java.nio.file.StandardCopyOption;
++import java.nio.file.attribute.PosixFilePermissions;
++import java.time.Duration;
++import java.util.StringJoiner;
++
++/** Persists completed windows on the collection thread. */
++final class RawLog {
++    private static final long DAY_MS = Duration.ofDays(1).toMillis();
++    private static final long RETENTION_MS = Duration.ofDays(30).toMillis();
++    private static final String HEADER = "t_start,t_end,tz,valid,excluded,n_readings,source,"
++            + "discharge_pct_h," + String.join(",", WindowAggregator.FEATURES)
++            + ",charging,battery_level,temperature_c,voltage_mv,cpu_awake_frac,"
++            + "model_version,expected_pct_h,residual,z,alert";
++
++    private final Path mDirectory;
++    private final Path mFile;
++    private long mLastPrunedDay = Long.MIN_VALUE;
++
++    RawLog(Path directory) {
++        mDirectory = directory;
++        mFile = directory.resolve("raw_log.csv");
++    }
++
++    void append(WindowAggregator.Window window, BatteryModel model) throws IOException {
++        StringJoiner row = new StringJoiner(",");
++        DischargeMeter.Measurement discharge = window.discharge;
++        Double expected = window.valid ? model.predict(model.vectorize(window.features)) : null;
++        row.add(Long.toString(window.startMs)).add(Long.toString(window.endMs))
++                .add(escape(window.zone)).add(flag(window.valid)).add(flag(window.excluded))
++                .add(Integer.toString(window.readingCount))
++                .add(discharge == null ? "" : discharge.source)
++                .add(discharge == null ? "" : cell(discharge.percentPerHour));
++        for (String feature : WindowAggregator.FEATURES) {
++            row.add(cell(window.features.get(feature)));
++        }
++        row.add(window.charging == null ? "" : flag(window.charging))
++                .add(cell(window.level)).add(cell(window.temperatureC))
++                .add(cell(window.voltageMv)).add(cell(window.awakeFraction))
++                .add(escape(model.version())).add(cell(expected))
++                .add(expected == null ? "" : cell(discharge.percentPerHour - expected))
++                .add("").add("");
++
++        Files.createDirectories(mDirectory,
++                PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
++        try (RandomAccessFile file = new RandomAccessFile(mFile.toFile(), "rw")) {
++            long end = findLastCompleteLine(file);
++            if (end < file.length()) {
++                file.setLength(end);
++            }
++            file.seek(end);
++            if (end == 0) {
++                file.write((HEADER + "\n").getBytes(StandardCharsets.UTF_8));
++            }
++            file.write((row + "\n").getBytes(StandardCharsets.UTF_8));
++        }
++        pruneIfNeeded(window.endMs);
++    }
++
++    private void pruneIfNeeded(long nowMs) throws IOException {
++        long day = Math.floorDiv(nowMs, DAY_MS);
++        if (day == mLastPrunedDay) {
++            return;
++        }
++        Path replacement = mDirectory.resolve("raw_log.csv.tmp");
++        try {
++            try (BufferedReader reader = Files.newBufferedReader(mFile);
++                    BufferedWriter writer = Files.newBufferedWriter(replacement)) {
++                writer.write(HEADER);
++                writer.newLine();
++                reader.readLine();
++                String row;
++                while ((row = reader.readLine()) != null) {
++                    int firstComma = row.indexOf(',');
++                    int secondComma = row.indexOf(',', firstComma + 1);
++                    if (firstComma < 0 || secondComma < 0) {
++                        continue;
++                    }
++                    try {
++                        long end = Long.parseLong(row.substring(firstComma + 1, secondComma));
++                        if (end >= nowMs - RETENTION_MS) {
++                            writer.write(row);
++                            writer.newLine();
++                        }
++                    } catch (NumberFormatException ignored) {
++                        // Discard malformed rows during rotation.
++                    }
++                }
++            }
++            Files.move(replacement, mFile, StandardCopyOption.ATOMIC_MOVE,
++                    StandardCopyOption.REPLACE_EXISTING);
++            mLastPrunedDay = day;
++        } finally {
++            Files.deleteIfExists(replacement);
++        }
++    }
++
++    private static long findLastCompleteLine(RandomAccessFile file) throws IOException {
++        for (long end = file.length(); end > 0; end--) {
++            file.seek(end - 1);
++            if (file.read() == '\n') {
++                return end;
++            }
++        }
++        return 0;
++    }
++
++    private static String flag(boolean value) {
++        return value ? "1" : "0";
++    }
++
++    private static String cell(Number value) {
++        return value == null ? "" : value.toString();
++    }
++
++    private static String escape(String value) {
++        if (value.indexOf(',') < 0 && value.indexOf('"') < 0) {
++            return value;
++        }
++        return "\"" + value.replace("\"", "\"\"") + "\"";
++    }
++}
+diff --git a/services/core/java/com/android/server/batteryanomaly/WindowAggregator.java b/services/core/java/com/android/server/batteryanomaly/WindowAggregator.java
+new file mode 100644
+index 00000000..6433eb6c
+--- /dev/null
++++ b/services/core/java/com/android/server/batteryanomaly/WindowAggregator.java
+@@ -0,0 +1,140 @@
++package com.android.server.batteryanomaly;
++
++import java.util.ArrayList;
++import java.util.HashMap;
++import java.util.List;
++import java.util.Map;
++import java.util.function.ToDoubleFunction;
++
++final class WindowAggregator {
++    static final List<String> FEATURES = List.of(
++            "screen_on", "brightness_auto", "brightness_norm", "net_wifi", "net_mobile",
++            "wifi_rssi_dbm", "mobile_data_active", "bluetooth_on", "location_on",
++            "power_saver_on", "hour_sin", "hour_cos");
++
++    static final class Sample {
++        final long epochMs;
++        final String zone;
++        final long elapsedMs;
++        final long uptimeMs;
++        final Map<String, Double> features;
++        final BatteryCollector.Reading battery;
++
++        Sample(long epochMs, String zone, long elapsedMs, long uptimeMs,
++                Map<String, Double> features, BatteryCollector.Reading battery) {
++            this.epochMs = epochMs;
++            this.zone = zone;
++            this.elapsedMs = elapsedMs;
++            this.uptimeMs = uptimeMs;
++            this.features = features;
++            this.battery = battery;
++        }
++    }
++
++    static final class Window {
++        final long startMs;
++        final long endMs;
++        final String zone;
++        final boolean valid;
++        final boolean excluded;
++        final int readingCount;
++        final Map<String, Double> features;
++        final Boolean charging;
++        final Integer level;
++        final Double temperatureC;
++        final Double voltageMv;
++        final double awakeFraction;
++        final DischargeMeter.Measurement discharge;
++
++        Window(long startMs, long endMs, String zone, boolean valid, boolean excluded,
++                int readingCount, Map<String, Double> features, Boolean charging, Integer level,
++                Double temperatureC, Double voltageMv, double awakeFraction,
++                DischargeMeter.Measurement discharge) {
++            this.startMs = startMs;
++            this.endMs = endMs;
++            this.zone = zone;
++            this.valid = valid;
++            this.excluded = excluded;
++            this.readingCount = readingCount;
++            this.features = features;
++            this.charging = charging;
++            this.level = level;
++            this.temperatureC = temperatureC;
++            this.voltageMv = voltageMv;
++            this.awakeFraction = awakeFraction;
++            this.discharge = discharge;
++        }
++    }
++
++    private final BatteryModel mModel;
++    private final ArrayList<Sample> mReadings = new ArrayList<>();
++    private boolean mExcluded;
++
++    WindowAggregator(BatteryModel model) {
++        mModel = model;
++    }
++
++    long deadlineElapsedMs() {
++        return mReadings.isEmpty() ? Long.MAX_VALUE : mReadings.get(0).elapsedMs + mModel.windowMs;
++    }
++
++    void markExcluded() {
++        if (!mReadings.isEmpty()) {
++            mExcluded = true;
++        }
++    }
++
++    Window add(Sample sample, boolean excluded) {
++        long deadline = deadlineElapsedMs();
++        mReadings.add(sample);
++        mExcluded |= excluded;
++        if (sample.elapsedMs < deadline) {
++            return null;
++        }
++
++        boolean windowExcluded = mExcluded;
++        List<Sample> completed = List.copyOf(mReadings);
++        mReadings.clear();
++        // The boundary reading is the end of this window and the baseline for the next.
++        mReadings.add(sample);
++        mExcluded = excluded;
++        return finish(completed, windowExcluded);
++    }
++
++    private Window finish(List<Sample> readings, boolean excluded) {
++        Sample first = readings.get(0);
++        Sample last = readings.get(readings.size() - 1);
++        long durationMs = last.elapsedMs - first.elapsedMs;
++        boolean charging = readings.stream().anyMatch(s -> Boolean.TRUE.equals(s.battery.charging));
++        boolean chargingKnown = readings.stream().allMatch(s -> s.battery.charging != null);
++        Boolean chargingValue = charging ? Boolean.TRUE : chargingKnown ? Boolean.FALSE : null;
++        // Allow minor scheduling jitter. A deferred alarm after a long sleep is logged as invalid.
++        boolean eligible = !charging && chargingKnown && readings.size() >= mModel.minReadings
++                && durationMs <= mModel.windowMs + mModel.windowMs / 10;
++        DischargeMeter.Measurement discharge = eligible
++                ? DischargeMeter.measure(readings, durationMs, mModel.capacityMah) : null;
++
++        Map<String, Double> means = new HashMap<>();
++        for (String name : FEATURES) {
++            Double value = mean(readings, s -> s.features.getOrDefault(name, Double.NaN));
++            if (value != null) {
++                means.put(name, value);
++            }
++        }
++        double awake = (double) (last.uptimeMs - first.uptimeMs) / durationMs;
++        return new Window(first.epochMs, last.epochMs, first.zone, discharge != null,
++                excluded, readings.size(), means, chargingValue, last.battery.levelPercent,
++                mean(readings, s -> asDouble(s.battery.temperatureC)),
++                mean(readings, s -> asDouble(s.battery.voltageMv)),
++                Math.max(0, Math.min(1, awake)), discharge);
++    }
++
++    private static Double mean(List<Sample> readings, ToDoubleFunction<Sample> value) {
++        var average = readings.stream().mapToDouble(value).filter(Double::isFinite).average();
++        return average.isPresent() ? average.getAsDouble() : null;
++    }
++
++    private static double asDouble(Number value) {
++        return value == null ? Double.NaN : value.doubleValue();
++    }
++}
+diff --git a/services/java/com/android/server/SystemServer.java b/services/java/com/android/server/SystemServer.java
+index c15f5955..2afb5e9e 100644
+--- a/services/java/com/android/server/SystemServer.java
++++ b/services/java/com/android/server/SystemServer.java
+@@ -226,6 +226,7 @@ import com.android.server.webkit.WebViewUpdateService;
+ import com.android.server.wm.ActivityTaskManagerService;
+ import com.android.server.wm.WindowManagerGlobalLock;
+ import com.android.server.wm.WindowManagerService;
++import com.android.server.batteryanomaly.BatteryAnomalyService;
+ 
+ import dalvik.system.VMRuntime;
+ 
+@@ -1712,6 +1713,10 @@ public final class SystemServer implements Dumpable {
+             mSystemServiceManager.startService(LogcatManagerService.class);
+             t.traceEnd();
+ 
++            t.traceBegin("StartBatteryAnomalyService");
++            mSystemServiceManager.startService(BatteryAnomalyService.class);
++            t.traceEnd();
++
+         } catch (Throwable e) {
+             Slog.e("System", "******************************************");
+             Slog.e("System", "************ Failure starting core service");
+diff --git a/services/tests/batteryanomaly/BatteryModelParityTest.java b/services/tests/batteryanomaly/BatteryModelParityTest.java
+new file mode 100644
+index 00000000..f3778b61
+--- /dev/null
++++ b/services/tests/batteryanomaly/BatteryModelParityTest.java
+@@ -0,0 +1,57 @@
++package com.android.server.batteryanomaly;
++
++import java.nio.file.Files;
++import java.nio.file.Path;
++import java.util.HashMap;
++import java.util.List;
++import java.util.Map;
++
++/** Host-side parity test for the artifacts supplied by ML. */
++public final class BatteryModelParityTest {
++    private static final double TOLERANCE = 1e-6;
++
++    public static void main(String[] args) throws Exception {
++        Path packageDirectory = Path.of(args[0]);
++        BatteryModel model = BatteryModel.fromJson(
++                Files.readString(packageDirectory.resolve("model_config.json")));
++        verify(model, packageDirectory.resolve("test_vectors.csv"), false);
++        verify(model, packageDirectory.resolve("test_vectors_vectorize.csv"), true);
++    }
++
++    private static void verify(BatteryModel model, Path csv, boolean vectorize) throws Exception {
++        List<String> lines = Files.readAllLines(csv);
++        String[] columns = lines.get(0).split(",", -1);
++        List<String> headers = List.of(columns);
++        int expectedIndex = headers.indexOf("expected_pct_h");
++        String[] names = model.featureNames();
++        if (expectedIndex < 0 || !headers.containsAll(List.of(names)) || lines.size() < 2) {
++            throw new AssertionError("Missing test data or columns in " + csv);
++        }
++        double maxError = 0;
++        for (int i = 1; i < lines.size(); i++) {
++            String[] cells = lines.get(i).split(",", -1);
++            Map<String, Double> collected = new HashMap<>();
++            double[] direct = new double[names.length];
++            for (int j = 0; j < names.length; j++) {
++                String cell = cells[headers.indexOf(names[j])];
++                if (!cell.isEmpty() && !cell.equalsIgnoreCase("nan")) {
++                    double value = Double.parseDouble(cell);
++                    collected.put(names[j], value);
++                    direct[j] = value;
++                } else if (!vectorize) {
++                    throw new AssertionError("Missing pre-vectorized value on row " + (i + 1));
++                }
++            }
++            double expected = Double.parseDouble(cells[expectedIndex]);
++            double actual = model.predict(vectorize ? model.vectorize(collected) : direct);
++            double error = Math.abs(actual - expected);
++            if (!(error <= TOLERANCE)) {
++                throw new AssertionError(csv + " row " + (i + 1) + ": expected "
++                        + expected + ", got " + actual);
++            }
++            maxError = Math.max(maxError, error);
++        }
++        System.out.println(csv.getFileName() + ": " + (lines.size() - 1)
++                + " rows passed, max error " + maxError);
++    }
++}
+diff --git a/services/tests/batteryanomaly/run-parity.sh b/services/tests/batteryanomaly/run-parity.sh
+new file mode 100644
+index 00000000..6cdfa1a1
+--- /dev/null
++++ b/services/tests/batteryanomaly/run-parity.sh
+@@ -0,0 +1,21 @@
++#!/usr/bin/env bash
++set -euo pipefail
++
++aosp_root="$(cd "$(dirname "$0")/../../../../.." && pwd)"
++package_dir="${1:-"$aosp_root/backlog/detector-bateria-v0.1"}"
++jdk="$aosp_root/prebuilts/jdk/jdk17/linux-x86"
++service_java="$aosp_root/frameworks/base/services/core/java/com/android/server/batteryanomaly"
++classes="$(mktemp -d)"
++trap 'rm -rf "$classes"' EXIT
++
++# Use the platform JSON implementation from the local AOSP build.
++core_jar="${BATTERY_ANOMALY_CORE_JAR:-"$aosp_root/out/soong/.intermediates/libcore/core-all/android_common/javac/core-all.jar"}"
++if [[ ! -f "$core_jar" ]]; then
++    echo "Build core-all or set BATTERY_ANOMALY_CORE_JAR to the platform implementation jar." >&2
++    exit 1
++fi
++"$jdk/bin/javac" -cp "$core_jar" -d "$classes" \
++    "$service_java/BatteryModel.java" \
++    "$aosp_root/frameworks/base/services/tests/batteryanomaly/BatteryModelParityTest.java"
++"$jdk/bin/java" -cp "$classes:$core_jar" \
++    com.android.server.batteryanomaly.BatteryModelParityTest "$package_dir"
